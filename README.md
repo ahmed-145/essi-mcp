@@ -68,6 +68,13 @@ verified rules for that family. The checked-in Essi app migration has no
 `generate_review_session(p_session_length)` RPC, which returns exercises linked
 to review items. Accuracy is `null` before the first recorded answer.
 
+## Limits
+
+Essi MCP is read-only by design. Live data requires `ESSI_SUPABASE_URL` and
+`ESSI_SUPABASE_ANON_KEY`. CI skips the live RLS test without secrets. If the
+free-tier Supabase project is paused, live requests fail until the project
+resumes. The mocked tests still run offline.
+
 ## Security
 
 Use a publishable or anon key. User operations verify the session through

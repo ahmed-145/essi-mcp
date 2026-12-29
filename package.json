@@ -8,7 +8,7 @@
   "scripts": {
     "build": "tsc",
     "lint": "tsc --noEmit",
-    "test": "npm run build && node --test --experimental-test-coverage test/*.test.mjs",
+    "test": "npm run build && node --test --experimental-test-coverage --test-coverage-exclude='test/**' --test-coverage-lines=80 test/*.test.mjs",
     "prepack": "npm run build"
   },
   "dependencies": {

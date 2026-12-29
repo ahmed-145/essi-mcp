@@ -7,7 +7,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 const root = fileURLToPath(new URL("../", import.meta.url));
 const token = (id) => `e30.${Buffer.from(JSON.stringify({ role: "authenticated", sub: id })).toString("base64url")}.test`;
 
-async function connect(t, id) {
+async function connect(t, id, scenario = "") {
   const client = new Client({ name: "essi-test", version: "1.0.0" });
   const transport = new StdioClientTransport({
     command: process.execPath,
@@ -16,6 +16,7 @@ async function connect(t, id) {
     env: {
       ESSI_SUPABASE_URL: "https://essi.example.test",
       ESSI_SUPABASE_ANON_KEY: "sb_publishable_test",
+      TEST_SCENARIO: scenario,
       XDG_CONFIG_HOME: root + "test/no-session",
       ...(id ? { ESSI_ACCESS_TOKEN: token(id), TEST_LEARNER_ID: id } : {}),
     },
@@ -69,4 +70,43 @@ test("stdio keeps learner identity out of tool inputs and uses each session", as
   assert.deepEqual(queue.structuredContent.queue, [{ id: "learner-b" }]);
   const publicResult = await bob.callTool({ name: "list_lessons", arguments: {} });
   assert.equal(publicResult.structuredContent.lessons[0].id, "L1");
+});
+
+test("every tool advertises a name, description and object input schema", async (t) => {
+  const client = await connect(t);
+  const { tools } = await client.listTools();
+  assert.ok(tools.length > 0);
+  for (const tool of tools) {
+    assert.match(tool.name, /\S/);
+    assert.match(tool.description, /\S/, tool.name);
+    assert.equal(tool.inputSchema.type, "object", tool.name);
+  }
+});
+
+test("an empty lesson list is a successful response", async (t) => {
+  const client = await connect(t, undefined, "empty");
+  const result = await client.callTool({ name: "list_lessons", arguments: {} });
+  assert.ok(!result.isError);
+  assert.deepEqual(result.structuredContent, { lessons: [] });
+});
+
+for (const scenario of ["error", "offline", "paused"]) {
+  test(`list_lessons handles Supabase scenario ${scenario}`, async (t) => {
+    const client = await connect(t, undefined, scenario);
+    const result = await client.callTool({ name: "list_lessons", arguments: {} });
+    assert.equal(result.isError, true);
+    assert.deepEqual(result.structuredContent.error, {
+      code: "BACKEND_ERROR", message: "Essi could not return this data.",
+    });
+  });
+}
+
+test("my_progress reports an RLS denial without exposing database details", async (t) => {
+  const client = await connect(t, "learner-a", "denied");
+  const result = await client.callTool({ name: "my_progress", arguments: {} });
+  assert.equal(result.isError, true);
+  assert.deepEqual(result.structuredContent, {
+    error: { code: "BACKEND_ERROR", message: "Essi could not load your progress." },
+  });
+  assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent);
 });

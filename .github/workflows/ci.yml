@@ -14,7 +14,8 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npm run lint
-      - run: npm test
+      - name: Report coverage and enforce 80% line coverage
+        run: npm test
       - run: npm pack --dry-run
       - run: docker build -t essi-mcp:test .
       - run: docker run --rm essi-mcp:test --help

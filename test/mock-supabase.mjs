@@ -40,6 +40,12 @@ globalThis.fetch = async (input, init) => {
       return reply([lexeme]);
     case "/rest/v1/lessons":
       assert.equal(authorization, key);
+      switch (process.env.TEST_SCENARIO) {
+        case "empty": return reply([]);
+        case "offline": throw new TypeError("fetch failed");
+        case "paused": return reply({ message: "Project paused" }, 503);
+        case "error": return reply({ code: "XX000", message: "Internal database details" }, 500);
+      }
       return reply(url.searchParams.get("id") === "eq.missing" ? [] : [{ id: "L1", title: "Fixture", index: 1 }]);
     case "/rest/v1/exercises":
       assert.equal(authorization, key);
@@ -50,6 +56,9 @@ globalThis.fetch = async (input, init) => {
       return reply(url.searchParams.get("family") === "eq.copula" ? [] : [rule]);
     case "/rest/v1/user_profiles":
       assert.equal(url.searchParams.get("user_id"), `eq.${ownUser}`);
+      if (process.env.TEST_SCENARIO === "denied") {
+        return reply({ code: "42501", message: "Row-level security denied access to user_profiles" }, 403);
+      }
       return reply([{ xp: ownUser === "learner-a" ? 25 : 10 }]);
     case "/rest/v1/progress_events":
       assert.equal(request.method, "HEAD");

@@ -8,6 +8,11 @@ import { backendConfig, readToken, saveToken } from "../dist/config.js";
 const jwt = (role) => `e30.${Buffer.from(JSON.stringify({ role })).toString("base64url")}.test`;
 const origin = "https://essi.example.test";
 
+test("configuration requires both Supabase settings", () => {
+  assert.throws(() => backendConfig({ ESSI_SUPABASE_ANON_KEY: jwt("anon") }), /ESSI_SUPABASE_URL/);
+  assert.throws(() => backendConfig({ ESSI_SUPABASE_URL: origin }), /ESSI_SUPABASE_ANON_KEY/);
+});
+
 test("configuration accepts anon keys and rejects privileged keys or unsafe URLs", () => {
   const env = { ESSI_SUPABASE_URL: origin, ESSI_SUPABASE_ANON_KEY: jwt("anon") };
   assert.deepEqual(backendConfig(env), { url: origin, key: jwt("anon") });
